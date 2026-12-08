@@ -1,3 +1,5 @@
+import { DEFAULT_SEASONAL_MENU } from './seasonal-menu';
+
 export const RESTAURANT_INFO = {
   name: '炭火焼鳥＆インドカレーあちゃー',
   address: {
@@ -39,5 +41,6 @@ export const RESTAURANT_INFO = {
     end: '',
   },
   delivery_disabled_dates: [],
+  seasonal_menu: DEFAULT_SEASONAL_MENU,
   banners: [],
 };

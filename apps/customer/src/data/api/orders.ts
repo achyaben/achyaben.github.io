@@ -1,6 +1,12 @@
 import { supabase } from '@app/supabase';
 import type { Order } from '../../types';
 import { STORAGE_KEYS } from '../../constants';
+import { useRestaurantStore } from '../../stores/restaurant';
+import {
+  INVALID_SEASONAL_PICKUP,
+  isSeasonalCategory,
+  isSeasonalPickupValid,
+} from '../../utils/seasonal-menu';
 
 const RECENT_ORDER_LIMIT = 5;
 
@@ -224,6 +230,24 @@ export const ordersApi = {
           ) || [],
       })),
     };
+
+    const { info } = useRestaurantStore();
+    const { hours, seasonal_menu } = info.value;
+    const hasSeasonalItems = orderData.items?.some(({ item }) =>
+      isSeasonalCategory(item?.category, seasonal_menu)
+    );
+    if (
+      hasSeasonalItems &&
+      !isSeasonalPickupValid(
+        orderData.order_type,
+        new Date(orderData.deliveryTime ?? ''),
+        hours,
+        new Date(),
+        seasonal_menu
+      )
+    ) {
+      throw new Error(INVALID_SEASONAL_PICKUP);
+    }
 
     const { data: orderId, error: orderError } = await supabase.rpc('create_complete_order', {
       payload: orderInsertPayload,

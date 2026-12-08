@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import { supabase } from '@app/supabase';
 import { RESTAURANT_INFO } from '../config/restaurant';
+import { parseSeasonalMenu } from '../config/seasonal-menu';
 
 interface BusinessHours {
   open: number;
@@ -39,6 +40,7 @@ interface RestaurantInfo {
   hours: BusinessHours;
   delivery_hours: { start: string; end: string };
   delivery_disabled_dates: readonly string[];
+  seasonal_menu: typeof RESTAURANT_INFO.seasonal_menu;
   banners?: Array<{ id: string; title: string; link?: string; active: boolean }> | null;
 }
 
@@ -160,6 +162,7 @@ export const useRestaurantStore = () => {
           hours: settings.business_hours,
           delivery_hours: settings.delivery_hours,
           delivery_disabled_dates: settings.delivery_disabled_dates,
+          seasonal_menu: parseSeasonalMenu(settings.seasonal_menu),
           banners: settings.banners,
         };
 
@@ -181,6 +184,9 @@ export const useRestaurantStore = () => {
       console.error('Failed to fetch restaurant info, using fallback:', e);
       error.value = String(e);
       isGlobalError.value = true;
+      if (info.value.seasonal_menu.enabled) {
+        info.value.seasonal_menu = { ...info.value.seasonal_menu, enabled: false };
+      }
     } finally {
       isLoading.value = false;
     }
@@ -195,6 +201,7 @@ export const useRestaurantStore = () => {
       return activeBanners.length > 0 ? activeBanners[activeBanners.length - 1] : null;
     }),
     isLoading: computed(() => isLoading.value),
+    isFetched: computed(() => isFetched.value),
     error: computed(() => error.value),
     orderingEnabled: computed(() => orderingEnabled.value),
     isError: computed(() => isGlobalError.value),

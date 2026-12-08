@@ -142,6 +142,7 @@
                   </div>
                   <span class="font-bold text-sm">店頭受取</span>
                   <span
+                    v-if="!hasSeasonalItems"
                     class="text-[10px] opacity-70 border-t border-blue-200 mt-1 pt-1 w-full text-center"
                   >
                     {{ earliestPickupInfo }}
@@ -149,6 +150,7 @@
                 </button>
 
                 <button
+                  v-if="!hasSeasonalItems"
                   type="button"
                   @click="
                     orderForm.order_type = 'delivery';
@@ -192,6 +194,11 @@
                   </span>
                 </button>
               </div>
+              <p v-if="hasSeasonalItems" class="mt-3 text-sm text-gray-700">
+                {{
+                  seasonalPickupDates.length ? SEASONAL_PICKUP_NOTICE : SEASONAL_MENU_UNAVAILABLE
+                }}
+              </p>
             </div>
           </div>
 
@@ -386,12 +393,25 @@
                     >受け取り日<span class="text-red-500">*</span></label
                   >
                   <p
-                    v-if="todayUnavailableReason"
+                    v-if="!hasSeasonalItems && todayUnavailableReason"
                     class="mb-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5"
                   >
                     ⚠️ {{ todayUnavailableReason }}
                   </p>
+                  <select
+                    v-if="hasSeasonalItems"
+                    v-model="orderForm.deliveryDate"
+                    class="w-full rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
+                    :disabled="!seasonalPickupDates.length"
+                    @change="onDateChange"
+                  >
+                    <option value="" disabled>受け取り日を選択</option>
+                    <option v-for="date in seasonalPickupDates" :key="date" :value="date">
+                      {{ formatSeasonalDate(date) }}
+                    </option>
+                  </select>
                   <DateSelectPicker
+                    v-else
                     v-model="orderForm.deliveryDate"
                     :minDate="todayDate"
                     :maxDate="maxDate"
@@ -643,7 +663,7 @@
           </button>
           <button
             class="flex-1 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-dark transition"
-            :disabled="isSubmitting"
+            :disabled="!isFormValid || isSubmitting"
             @click="submitOrder"
           >
             {{ isSubmitting ? UI_TEXT.common.processing : UI_TEXT.cart.confirm.submit }}
@@ -732,13 +752,44 @@ import { STORAGE_KEYS } from '../constants';
 import { ordersApi } from '../data/api/orders';
 import { useCart } from '../stores/cart';
 import { useRestaurantStore } from '../stores/restaurant';
+import { useJSTToday } from '../composables/useJSTToday';
 import { toJSTDateString, toJSTTimeString, isDateValid } from '../utils/date';
+import {
+  getSeasonalPickupDates,
+  INVALID_SEASONAL_PICKUP,
+  isSeasonalCategory,
+  SEASONAL_MENU_UNAVAILABLE,
+  SEASONAL_PICKUP_NOTICE,
+} from '../utils/seasonal-menu';
 import { supabase } from '@app/supabase';
 import type { Order, OrderStatus, PaymentStatus, PaymentMethod, OrderType } from '../types';
 
 const router = useRouter();
 const { cartItems, cartTotal, clearCart } = useCart();
 const { info: restaurantInfo, fetchInfo, refreshInfo, isLoading } = useRestaurantStore();
+const seasonalToday = useJSTToday();
+const hasSeasonalItems = computed(() =>
+  cartItems.value.some(({ item }) =>
+    isSeasonalCategory(item.category, restaurantInfo.value.seasonal_menu)
+  )
+);
+const seasonalPickupDates = computed(() =>
+  getSeasonalPickupDates(
+    seasonalToday.value,
+    restaurantInfo.value.hours,
+    restaurantInfo.value.seasonal_menu
+  )
+);
+const seasonalDateFormatter = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+});
+
+function formatSeasonalDate(date: string) {
+  return seasonalDateFormatter.format(new Date(`${date}T00:00:00+09:00`));
+}
 const showHelp = ref(false);
 const showConfirm = ref(false);
 
@@ -892,7 +943,7 @@ onMounted(async () => {
 
   // Check for preserved pickup time from reorder
   const savedDeliveryTime = localStorage.getItem(STORAGE_KEYS.REORDER_PICKUP_TIME);
-  if (savedDeliveryTime) {
+  if (savedDeliveryTime && !hasSeasonalItems.value) {
     const deliveryTime = new Date(savedDeliveryTime);
     // Final validation before using the preserved time
     // We can just rely on the form validation or basic date check
@@ -906,17 +957,16 @@ onMounted(async () => {
       const hours = toJSTTimeString(deliveryTime);
       orderForm.value.deliveryTimeSlot = hours;
     }
-    // Remove the saved pickup time
-    localStorage.removeItem(STORAGE_KEYS.REORDER_PICKUP_TIME);
   }
+  localStorage.removeItem(STORAGE_KEYS.REORDER_PICKUP_TIME);
 
   // Restore order type from reorder
   const savedOrderType = localStorage.getItem(STORAGE_KEYS.REORDER_ORDER_TYPE);
-  if (savedOrderType === 'pickup' || savedOrderType === 'delivery') {
+  if (!hasSeasonalItems.value && (savedOrderType === 'pickup' || savedOrderType === 'delivery')) {
     orderForm.value.order_type = savedOrderType;
     onOrderTypeChange();
-    localStorage.removeItem(STORAGE_KEYS.REORDER_ORDER_TYPE);
   }
+  localStorage.removeItem(STORAGE_KEYS.REORDER_ORDER_TYPE);
 
   validateForm();
 });
@@ -1089,6 +1139,7 @@ const getTimeSlots = (type: OrderType, dateStr: string) => {
 
   while (current <= end) {
     const isToday =
+      !hasSeasonalItems.value &&
       selectedDate.getFullYear() === now.getFullYear() &&
       selectedDate.getMonth() === now.getMonth() &&
       selectedDate.getDate() === now.getDate();
@@ -1107,6 +1158,9 @@ const getTimeSlots = (type: OrderType, dateStr: string) => {
 };
 
 const availableTimeSlots = computed(() => {
+  if (hasSeasonalItems.value && !seasonalPickupDates.value.includes(orderForm.value.deliveryDate)) {
+    return [];
+  }
   return getTimeSlots(orderForm.value.order_type, orderForm.value.deliveryDate);
 });
 
@@ -1222,6 +1276,24 @@ function validateForm() {
   }
 
   // Date/Time validation
+  if (hasSeasonalItems.value) {
+    const today = toJSTDateString(new Date());
+    const { hours, seasonal_menu } = restaurantInfo.value;
+    const dates = getSeasonalPickupDates(today, hours, seasonal_menu);
+    const { order_type, deliveryDate, deliveryTimeSlot } = orderForm.value;
+
+    if (order_type !== 'pickup' || !dates.includes(deliveryDate)) {
+      validationErrors.value.deliveryDate = dates.length
+        ? INVALID_SEASONAL_PICKUP
+        : SEASONAL_MENU_UNAVAILABLE;
+    } else if (!deliveryTimeSlot) {
+      validationErrors.value.deliveryTimeSlot = UI_TEXT.cart.validation.deliveryTime.required;
+    } else if (!getTimeSlots('pickup', deliveryDate).includes(deliveryTimeSlot)) {
+      validationErrors.value.deliveryTimeSlot = INVALID_SEASONAL_PICKUP;
+    }
+    return;
+  }
+
   if (!orderForm.value.deliveryDate) {
     validationErrors.value.deliveryDate = UI_TEXT.cart.validation.required;
   } else {
@@ -1268,7 +1340,8 @@ async function submitOrder() {
     const trackingId = generateTrackingId();
 
     // Construct the payload to match what the Edge Function expects
-    const deliveryDateTime = `${orderForm.value.deliveryDate}T${orderForm.value.deliveryTimeSlot}:00`;
+    const timezone = hasSeasonalItems.value ? '+09:00' : '';
+    const deliveryDateTime = `${orderForm.value.deliveryDate}T${orderForm.value.deliveryTimeSlot}:00${timezone}`;
 
     const orderData: Partial<Order> = {
       trackingId,
@@ -1277,6 +1350,7 @@ async function submitOrder() {
           id: item.item.id,
           name: item.item.name,
           price: item.item.price,
+          category: item.item.category,
         },
         quantity: item.quantity,
         subtotal: item.subtotal,
@@ -1318,9 +1392,30 @@ async function submitOrder() {
 
     // For now, history view is sufficient confirmation.
   } catch (error) {
+    if (error instanceof Error && error.message === INVALID_SEASONAL_PICKUP) {
+      validationErrors.value.deliveryDate = INVALID_SEASONAL_PICKUP;
+    }
     console.error('Order submission failed:', error);
   } finally {
     isSubmitting.value = false;
   }
 }
+
+watch(
+  [hasSeasonalItems, seasonalPickupDates],
+  ([seasonal, dates], [wasSeasonal]) => {
+    if (seasonal) {
+      orderForm.value.order_type = 'pickup';
+      if (!dates.includes(orderForm.value.deliveryDate)) {
+        showConfirm.value = false;
+        orderForm.value.deliveryDate = dates[0] ?? '';
+        orderForm.value.deliveryTimeSlot = '';
+      }
+    } else if (wasSeasonal) {
+      orderForm.value.deliveryDate = '';
+      orderForm.value.deliveryTimeSlot = '';
+    }
+  },
+  { immediate: true }
+);
 </script>

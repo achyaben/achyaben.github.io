@@ -207,10 +207,11 @@
           </div>
           <button
             @click="addToCartAndNavigate"
-            :disabled="!item.available || !isSelectionValid"
+            :disabled="!item.available || !isSelectionValid || !isOrderable"
             class="w-full bg-primary text-white py-4 rounded-xl font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary-dark transition-all duration-300 flex justify-center items-center gap-2"
           >
-            <span v-if="!item.available">売り切れ — カートに追加できません</span>
+            <span v-if="!isOrderable">季節限定商品の受付は終了しました</span>
+            <span v-else-if="!item.available">売り切れ — カートに追加できません</span>
             <template v-else>
               <span v-if="!isSelectionValid" class="text-sm font-normal">(選択が不完全です)</span>
               {{ UI_TEXT.menu.item.addToCart }}
@@ -281,6 +282,8 @@ import type { MenuItem } from '../types';
 import { useRestaurantStore } from '../stores/restaurant';
 import { UI_TEXT } from '../constants/ui-text';
 import { getImageUrl } from '../utils/image';
+import { useJSTToday } from '../composables/useJSTToday';
+import { isSeasonalCategoryOrderable } from '../utils/seasonal-menu';
 
 const route = useRoute();
 const router = useRouter();
@@ -288,6 +291,17 @@ const { addToCart, cartTotal } = useCart();
 const { info: restaurantInfo } = useRestaurantStore();
 
 const item = ref<MenuItem | undefined>();
+const today = useJSTToday();
+const isOrderable = computed(
+  () =>
+    !!item.value &&
+    isSeasonalCategoryOrderable(
+      item.value.category,
+      today.value,
+      restaurantInfo.value.hours,
+      restaurantInfo.value.seasonal_menu
+    )
+);
 const quantity = ref(1);
 const selectedCustomizations = ref<string[]>([]);
 const showHelp = ref(false);
@@ -357,7 +371,7 @@ onMounted(async () => {
   // Use the optimized fetchMenuItem which handles caching and selective loading
   item.value = await fetchMenuItem(id);
 
-  if (!item.value) {
+  if (!item.value || !isOrderable.value) {
     router.push('/');
     return;
   }

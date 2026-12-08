@@ -1,21 +1,29 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import HeaderStatus from './components/HeaderStatus.vue';
 import UserMenu from './components/UserMenu.vue';
 import InstallGuide from './components/InstallGuide.vue';
+import { seasonalThemes } from './components/seasonal/themes';
+import { useJSTToday } from './composables/useJSTToday';
 import MaintenanceView from './views/MaintenanceView.vue';
 import NetworkErrorView from './views/NetworkErrorView.vue';
 import { getImageUrl } from './utils/image';
+import { getSeasonalPickupDates } from './utils/seasonal-menu';
 import { supabase } from '@app/supabase';
 import { useRestaurantStore } from './stores/restaurant';
 import { liffInitPromise, useAuthStore } from './stores/auth';
 import { useRouter } from 'vue-router';
-import { watch } from 'vue';
 
 const { fetchInfo, info, isError, orderingEnabled } = useRestaurantStore();
 const { isSoftDeleted } = useAuthStore();
 const router = useRouter();
 const publicHealthStatus = ref('Connecting...');
+const today = useJSTToday();
+const seasonalBadge = computed(() => {
+  const { hours, seasonal_menu } = info.value;
+  if (getSeasonalPickupDates(today.value, hours, seasonal_menu).length === 0) return;
+  return seasonalThemes.get(seasonal_menu.theme)?.badge;
+});
 
 const PUBLIC_ROUTES = ['calendar', 'privacy', 'terms', 'recovery', 'notFound'];
 
@@ -63,11 +71,18 @@ onMounted(async () => {
             to="/"
             class="flex items-center space-x-2 font-bold tracking-tight text-gray-900 hover:opacity-80 transition"
           >
-            <img
-              :src="getImageUrl('/assets/achyaben-logo.svg')"
-              alt="App Logo"
-              class="h-8 w-8 flex-shrink-0 rounded-lg"
-            />
+            <span class="relative flex-shrink-0">
+              <img
+                :src="getImageUrl('/assets/achyaben-logo.svg')"
+                alt="App Logo"
+                class="h-8 w-8 rounded-lg"
+              />
+              <component
+                v-if="seasonalBadge"
+                :is="seasonalBadge"
+                style="--santa-hat-left: -0.15rem"
+              />
+            </span>
             <span class="whitespace-nowrap text-sm sm:text-base">{{ info.app_name }}</span>
           </router-link>
           <UserMenu />

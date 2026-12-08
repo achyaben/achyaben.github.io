@@ -4,6 +4,7 @@
     <AdminNav
       v-if="!isMobile"
       :userRole="userRole"
+      :seasonal-badge="seasonalBadge"
       @logout="handleLogout"
       @toggle-collapse="handleNavToggle"
       :class="isCollapsed ? 'w-16' : 'w-64'"
@@ -179,6 +180,18 @@ import { settingsApi } from '../api/settings';
 import chimeUrl from '../assets/chime.mp3';
 import { UI_TEXTS } from '../constants/ui-texts';
 import { addDaysToDateKey, formatTime, toJSTDateString } from '../utils/date';
+import { seasonalBadges } from '../../../../libs/seasonal/badges';
+import {
+  DEFAULT_BUSINESS_DAYS,
+  normalizeBusinessDays,
+  type DateValidationHours,
+} from '../../../../libs/restaurant/calendar';
+import {
+  DEFAULT_SEASONAL_MENU,
+  getSeasonalPickupDates,
+  parseSeasonalMenu,
+} from '../../../../libs/seasonal/menu';
+import { useJSTToday } from '../../../../libs/restaurant/useJSTToday';
 
 // Fallback: show error after N failed reconnects
 const MAX_RECONNECT_ATTEMPTS = 6;
@@ -202,6 +215,19 @@ const newOrderAlert = ref<{
   deliveryDateRaw: string;
 } | null>(null);
 const businessHour = ref<{ open: string; close: string } | null>(null);
+const businessCalendar = ref<DateValidationHours>({ businessDays: DEFAULT_BUSINESS_DAYS });
+const seasonalMenu = ref(DEFAULT_SEASONAL_MENU);
+const orderingEnabled = ref(false);
+const today = useJSTToday(() => orderingEnabled.value && seasonalMenu.value.enabled);
+const seasonalBadge = computed(() => {
+  if (
+    !orderingEnabled.value ||
+    !getSeasonalPickupDates(today.value, businessCalendar.value, seasonalMenu.value).length
+  ) {
+    return;
+  }
+  return seasonalBadges.get(seasonalMenu.value.theme);
+});
 
 const chime = new Audio(chimeUrl);
 chime.preload = 'auto';
@@ -324,13 +350,22 @@ const handleNavToggle = (collapsed: boolean) => {
   isCollapsed.value = collapsed;
 };
 
-const fetchDeliveryHours = async () => {
+const fetchRestaurantSettings = async () => {
   try {
     const settings = await settingsApi.getRestaurantInfo();
     // settings.business_hour = { open: "11:00", close: "20:00", businessDays: [...], ... }
     businessHour.value = settings.business_hour || null;
+    const hours = settings.business_hours;
+    businessCalendar.value = {
+      businessDays: normalizeBusinessDays(hours?.businessDays),
+      holidays: hours?.holidays,
+      specialDays: hours?.specialDays,
+    };
+    seasonalMenu.value = parseSeasonalMenu(settings.seasonal_menu);
+    orderingEnabled.value =
+      settings.ordering_enabled !== false && settings.ordering_enabled !== 'false';
   } catch (err) {
-    console.error('Failed to fetch business hours:', err);
+    console.error('Failed to fetch restaurant settings:', err);
   }
 };
 
@@ -417,7 +452,7 @@ const setupRealtimeNotification = () => {
 onMounted(() => {
   window.addEventListener('resize', handleResize);
   window.addEventListener('test-order-notification', triggerTestNotification);
-  fetchDeliveryHours();
+  fetchRestaurantSettings();
   setupRealtimeNotification();
 });
 

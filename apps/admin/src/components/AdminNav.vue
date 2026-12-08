@@ -15,7 +15,7 @@
       <div class="flex items-center p-4 gap-3" style="background-color: var(--color-nav-bg)">
         <button
           @click="toggleCollapse"
-          class="flex-shrink-0 focus:outline-none"
+          class="relative flex-shrink-0 focus:outline-none"
           title="Toggle menu"
         >
           <img
@@ -23,6 +23,7 @@
             alt="App Logo"
             class="h-8 w-8 rounded-lg"
           />
+          <component v-if="seasonalBadge" :is="seasonalBadge" style="--santa-hat-left: -0.15rem" />
         </button>
         <span v-if="!isCollapsed" class="text-lg font-bold truncate">{{
           UI_TEXTS.nav.appTitle
@@ -116,6 +117,7 @@ export default {
       type: String,
       required: true,
     },
+    seasonalBadge: [Object, Function],
   },
   emits: ['toggle-collapse'], // Declare the emit
   data() {

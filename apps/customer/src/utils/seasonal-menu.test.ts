@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseSeasonalMenu, type SeasonalMenu } from '../config/seasonal-menu';
+import { normalizeBusinessDays } from '../../../../libs/restaurant/calendar';
+import { parseSeasonalMenu, type SeasonalMenu } from '../../../../libs/seasonal/menu';
 import { getSeasonalPickupDates, isSeasonalCategory, isSeasonalPickupValid } from './seasonal-menu';
 
 const menu: SeasonalMenu = {
@@ -53,15 +54,19 @@ describe('seasonal pickup', () => {
     expect(isSeasonalCategory('お弁当', menu)).toBe(false);
   });
 
-  it('honors closures, regular days and special opening days within the seasonal window', () => {
-    expect(getSeasonalPickupDates('2026-12-08', hours, menu)).toEqual([
+  it.each([
+    { format: 'weekday numbers', businessDays: [5, 6] },
+    { format: 'weekday names from settings', businessDays: ['Friday', 'Sat'] },
+  ])('honors closures and special openings with $format', ({ businessDays }) => {
+    const calendar = { ...hours, businessDays: normalizeBusinessDays(businessDays) };
+    expect(getSeasonalPickupDates('2026-12-08', calendar, menu)).toEqual([
       '2026-12-18',
       '2026-12-22',
       '2026-12-25',
     ]);
-    expect(getSeasonalPickupDates('2026-12-07', hours, menu)).toEqual([]);
-    expect(getSeasonalPickupDates('2026-12-08', hours, { ...menu, enabled: false })).toEqual([]);
-    expect(getSeasonalPickupDates('2026-12-25', hours, menu)).toEqual([]);
+    expect(getSeasonalPickupDates('2026-12-07', calendar, menu)).toEqual([]);
+    expect(getSeasonalPickupDates('2026-12-08', calendar, { ...menu, enabled: false })).toEqual([]);
+    expect(getSeasonalPickupDates('2026-12-25', calendar, menu)).toEqual([]);
   });
 
   it('accepts the previous day right up to midnight in Japan', () => {

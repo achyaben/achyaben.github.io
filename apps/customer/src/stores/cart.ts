@@ -1,5 +1,8 @@
 import { ref, computed } from 'vue';
 import type { MenuItem } from '../types';
+import { toJSTDateString } from '../utils/date';
+import { isSeasonalCategoryOrderable } from '../utils/seasonal-menu';
+import { useRestaurantStore } from './restaurant';
 
 interface CartItem {
   item: MenuItem;
@@ -47,6 +50,14 @@ const cartTotal = computed(() =>
 
 // Cart operations
 function addToCart(item: MenuItem, customizations: string[] = [], quantity: number = 1) {
+  const { info: restaurantInfo } = useRestaurantStore();
+  const { hours, seasonal_menu } = restaurantInfo.value;
+  if (
+    !isSeasonalCategoryOrderable(item.category, toJSTDateString(new Date()), hours, seasonal_menu)
+  ) {
+    return;
+  }
+
   const existingItem = cartItems.value.find(
     (i: CartItem) =>
       i.item.id === item.id && JSON.stringify(i.customizations) === JSON.stringify(customizations)

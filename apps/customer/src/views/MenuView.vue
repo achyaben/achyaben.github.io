@@ -1,11 +1,17 @@
 <template>
   <div class="relative min-h-screen pb-32">
     <!-- Announcement Banner -->
-    <a 
-      v-if="showAnnouncement && activeBanner" 
-      :href="activeBanner.link || '#'" 
+    <a
+      v-if="showAnnouncement && activeBanner"
+      :href="activeBanner.link || '#'"
       :target="activeBanner.link ? '_blank' : undefined"
-      :class="['block bg-primary/10 relative z-40 transition-colors', { 'hover:bg-primary/20': activeBanner.link, 'cursor-default pointer-events-none': !activeBanner.link }]"
+      :class="[
+        'block bg-primary/10 relative z-40 transition-colors',
+        {
+          'hover:bg-primary/20': activeBanner.link,
+          'cursor-default pointer-events-none': !activeBanner.link,
+        },
+      ]"
     >
       <div class="container mx-auto px-4 py-3">
         <div class="flex items-center justify-between">
@@ -28,7 +34,10 @@
               {{ activeBanner.title }}
             </p>
           </div>
-          <button @click.prevent="closeAnnouncement" class="text-gray-500 hover:text-gray-700 relative z-50 pointer-events-auto p-1">
+          <button
+            @click.prevent="closeAnnouncement"
+            class="text-gray-500 hover:text-gray-700 relative z-50 pointer-events-auto p-1"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               class="h-5 w-5"
@@ -49,9 +58,14 @@
     </a>
 
     <!-- Menu Items by Selected Category -->
-    <div class="container mx-auto px-4 py-6">
+    <div class="container relative mx-auto px-4 py-6">
+      <component
+        v-if="seasonalTheme"
+        :is="seasonalTheme.overlay"
+        :active="isSeasonalCategory(selectedCategory, restaurantInfo.seasonal_menu)"
+      />
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div v-if="isLoading" class="col-span-full flex justify-center py-12">
+        <div v-if="isLoading || !settingsFetched" class="col-span-full flex justify-center py-12">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
         </div>
         <MenuCard v-else v-for="item in currentItems" :key="item.id" :item="item" />
@@ -64,25 +78,38 @@
     >
       <div class="container mx-auto">
         <div class="flex overflow-x-auto no-scrollbar py-4 px-4 gap-2">
-          <button
+          <RouterLink
             v-for="category in categories"
             :key="category"
-            @click="selectedCategory = category"
-            :class="[
-              'px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-medium transition-all duration-200 flex-shrink-0 transform hover:scale-105 relative',
-              selectedCategory === category
-                ? 'bg-primary text-white shadow-lg shadow-primary/30'
-                : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200',
-            ]"
+            v-slot="{ href, navigate }"
+            :to="{ name: 'menu', query: { category } }"
+            custom
+            replace
           >
-            {{ category }}
-            <span
-              v-if="getCartCountForCategory(category) > 0"
-              class="absolute -top-2 -right-2 bg-white text-primary text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center shadow-md border border-primary"
+            <a
+              :href="href"
+              :aria-current="selectedCategory === category ? 'true' : undefined"
+              :class="[
+                'px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-medium transition-all duration-200 flex-shrink-0 transform hover:scale-105 relative',
+                selectedCategory === category
+                  ? 'bg-primary text-white shadow-lg shadow-primary/30'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200',
+              ]"
+              @click="navigate"
             >
-              {{ getCartCountForCategory(category) }}
-            </span>
-          </button>
+              <component
+                v-if="seasonalTheme && isSeasonalCategory(category, restaurantInfo.seasonal_menu)"
+                :is="seasonalTheme.badge"
+              />
+              {{ category }}
+              <span
+                v-if="getCartCountForCategory(category) > 0"
+                class="absolute -top-2 -right-2 bg-white text-primary text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center shadow-md border border-primary"
+              >
+                {{ getCartCountForCategory(category) }}
+              </span>
+            </a>
+          </RouterLink>
         </div>
       </div>
     </nav>
@@ -114,6 +141,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed, watch, onBeforeUnmount, nextTick } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
 import {
   categories as categoryList,
   getMenuItemsByCategory,
@@ -121,41 +149,50 @@ import {
   isLoading,
 } from '../data/menu';
 import MenuCard from '../components/MenuCard.vue';
+import { seasonalThemes } from '../components/seasonal/themes';
 import { useCart } from '../stores/cart';
 import { useRestaurantStore } from '../stores/restaurant';
+import { useJSTToday } from '../composables/useJSTToday';
+import { isSeasonalCategory, isSeasonalCategoryOrderable } from '../utils/seasonal-menu';
 
 const { cartItemCount, cartTotal } = useCart();
-const { info: restaurantInfo, activeBanner } = useRestaurantStore();
+const { activeBanner, info: restaurantInfo, isFetched: settingsFetched } = useRestaurantStore();
+const route = useRoute();
 
 onMounted(() => {
   fetchMenu();
   checkAnnouncement();
 });
 
-// Categories are loaded async, so we watch them to set initial selectedCategory
-const categories = categoryList;
-const selectedCategory = ref('');
+const today = useJSTToday();
+const categories = computed(() => {
+  if (!settingsFetched.value) return [];
 
-// Restore selected category from localStorage
-const savedCategory = localStorage.getItem('customer-menu-selected-category');
-if (savedCategory) {
-  selectedCategory.value = savedCategory;
-}
+  return categoryList.value.filter((category) =>
+    isSeasonalCategoryOrderable(
+      category,
+      today.value,
+      restaurantInfo.value.hours,
+      restaurantInfo.value.seasonal_menu
+    )
+  );
+});
+const SELECTED_CATEGORY_KEY = 'customer-menu-selected-category';
+const savedCategory = ref(localStorage.getItem(SELECTED_CATEGORY_KEY));
+const selectedCategory = computed(() => {
+  const requestedCategory = route.query.category ?? savedCategory.value;
+  if (typeof requestedCategory === 'string' && categories.value.includes(requestedCategory)) {
+    return requestedCategory;
+  }
 
-watch(
-  categories,
-  (newCats) => {
-    if (newCats.length > 0 && !selectedCategory.value) {
-      selectedCategory.value = newCats[0];
-    }
-  },
-  { immediate: true }
-);
+  return categories.value[0] ?? '';
+});
+const seasonalTheme = computed(() => seasonalThemes.get(restaurantInfo.value.seasonal_menu.theme));
 
-// Save selected category when changed
 watch(selectedCategory, (newCategory) => {
   if (newCategory) {
-    localStorage.setItem('customer-menu-selected-category', newCategory);
+    savedCategory.value = newCategory;
+    localStorage.setItem(SELECTED_CATEGORY_KEY, newCategory);
   }
 });
 
@@ -176,7 +213,7 @@ watch(isLoading, async (loading) => {
 });
 
 const currentItems = computed(() => {
-  if (!selectedCategory.value) return [];
+  if (!categories.value.includes(selectedCategory.value)) return [];
   return getMenuItemsByCategory(selectedCategory.value).value;
 });
 
@@ -206,11 +243,15 @@ function closeAnnouncement() {
   }
 }
 
-watch(activeBanner, (newBanner) => {
-  if (newBanner) {
-    checkAnnouncement();
-  }
-}, { immediate: true });
+watch(
+  activeBanner,
+  (newBanner) => {
+    if (newBanner) {
+      checkAnnouncement();
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <style scoped>

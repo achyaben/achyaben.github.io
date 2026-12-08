@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ordersApi } from './orders';
+import { useRestaurantStore } from '../../stores/restaurant';
 
 type QueryResult = {
   data: unknown[] | null;
@@ -37,17 +38,65 @@ const supabaseMock = vi.hoisted(() => {
       user = nextUser;
     },
     getUser: vi.fn(async () => ({ data: { user } })),
+    rpc: vi.fn(),
   };
 });
 
 vi.mock('@app/supabase', () => ({
   supabase: {
     from: supabaseMock.from,
+    rpc: supabaseMock.rpc,
     auth: {
       getUser: supabaseMock.getUser,
     },
   },
 }));
+
+it('blocks delivery for a seasonal category loaded from restaurant settings', async ({
+  onTestFinished,
+}) => {
+  const restaurant = useRestaurantStore();
+  onTestFinished(() => restaurant.resetStore());
+  const seasonalMenu = {
+    enabled: true,
+    category: 'Holiday specials',
+    preordersOpen: '2026-12-08',
+    pickupDates: ['2026-12-18'],
+    theme: 'christmas',
+  };
+
+  supabaseMock.results.push({
+    data: [{ key: 'seasonal_menu', value: seasonalMenu }],
+    error: null,
+  });
+  await restaurant.fetchInfo({ force: true });
+  expect(restaurant.info.value.seasonal_menu).toEqual(seasonalMenu);
+
+  await expect(
+    ordersApi.createOrder({
+      order_type: 'delivery',
+      deliveryTime: '2026-12-18T12:00:00+09:00',
+      items: [
+        {
+          item: {
+            id: 'seasonal-item',
+            category: seasonalMenu.category,
+            name: 'Seasonal item',
+            description: '',
+            price: 1000,
+            image: '',
+            available: true,
+          },
+          quantity: 1,
+          subtotal: 1000,
+          customizations: [],
+        },
+      ],
+    })
+  ).rejects.toThrow('季節限定商品の受取日時をご確認ください。');
+
+  expect(supabaseMock.rpc).not.toHaveBeenCalled();
+});
 
 describe('customer ordersApi cancellation', () => {
   beforeEach(() => {

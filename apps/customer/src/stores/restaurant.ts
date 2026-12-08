@@ -1,7 +1,8 @@
 import { ref, computed } from 'vue';
 import { supabase } from '@app/supabase';
 import { RESTAURANT_INFO } from '../config/restaurant';
-import { parseSeasonalMenu } from '../config/seasonal-menu';
+import { parseSeasonalMenu } from '../../../../libs/seasonal/menu';
+import { normalizeBusinessDays } from '../../../../libs/restaurant/calendar';
 
 interface BusinessHours {
   open: number;
@@ -51,39 +52,8 @@ const isFetched = ref(false);
 const orderingEnabled = ref(true);
 const isGlobalError = ref(false);
 
-const DAY_MAP: Record<string, number> = {
-  Sunday: 0,
-  Sun: 0,
-  sunday: 0,
-  Monday: 1,
-  Mon: 1,
-  monday: 1,
-  Tuesday: 2,
-  Tue: 2,
-  tuesday: 2,
-  Wednesday: 3,
-  Wed: 3,
-  wednesday: 3,
-  Thursday: 4,
-  Thu: 4,
-  thursday: 4,
-  Friday: 5,
-  Fri: 5,
-  friday: 5,
-  Saturday: 6,
-  Sat: 6,
-  saturday: 6,
-};
-
 function parseHour(val: any): number {
   return typeof val === 'string' ? parseInt(val.split(':')[0], 10) : Number(val);
-}
-
-function normalizeBusinessDays(days: any): readonly number[] {
-  if (!Array.isArray(days) || days.length === 0) return days;
-  if (typeof days[0] !== 'string') return days;
-
-  return days.map((d: string) => DAY_MAP[d] ?? -1).filter((d: number) => d !== -1);
 }
 
 function isObject(item: any): item is Record<string, any> {

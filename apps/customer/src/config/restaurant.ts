@@ -1,4 +1,5 @@
-import { DEFAULT_SEASONAL_MENU } from './seasonal-menu';
+import { DEFAULT_BUSINESS_DAYS } from '../../../../libs/restaurant/calendar';
+import { DEFAULT_SEASONAL_MENU } from '../../../../libs/seasonal/menu';
 
 export const RESTAURANT_INFO = {
   name: '炭火焼鳥＆インドカレーあちゃー',
@@ -32,7 +33,7 @@ export const RESTAURANT_INFO = {
     orderDeadline: 20,
     minAdvanceTime: 30,
     maxAdvanceDays: 14,
-    businessDays: [0, 2, 3, 4, 5, 6],
+    businessDays: DEFAULT_BUSINESS_DAYS,
     holidays: [],
     specialDays: [],
   },

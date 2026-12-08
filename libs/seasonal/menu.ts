@@ -1,3 +1,5 @@
+import { isDateValid, type DateValidationHours } from '../restaurant/calendar';
+
 export interface SeasonalMenu {
   enabled: boolean;
   category: string;
@@ -40,4 +42,16 @@ export function parseSeasonalMenu(value: unknown): SeasonalMenu {
     pickupDates: [...new Set(pickupDates)].sort(),
     theme: typeof theme === 'string' ? theme : '',
   };
+}
+
+export function getSeasonalPickupDates(
+  today: string,
+  hours: DateValidationHours,
+  menu: SeasonalMenu
+): string[] {
+  if (!menu.enabled || today < menu.preordersOpen) return [];
+
+  return menu.pickupDates.filter(
+    (date) => date > today && isDateValid(new Date(`${date}T12:00:00`), hours)
+  );
 }

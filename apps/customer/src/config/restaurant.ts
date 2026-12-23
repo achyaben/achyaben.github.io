@@ -14,8 +14,6 @@ export const RESTAURANT_INFO = {
   app_name: 'あちゃー',
   phone: '03-6808-8274',
   email: 'tanka.yakitori.achya[at]gmail.com',
-  calendar_link:
-    'https://calendar.google.com/calendar/embed?src=tanka.yakitori.achya%40gmail.com&ctz=Asia%2FTokyo',
   recovery_form:
     'https://docs.google.com/forms/d/e/1FAIpQLSduEsg7JOvwWQcrDDr2kgqVqA32Vb2oHGxUvb-dK7bsv0HQ2A/viewform',
   sns: {

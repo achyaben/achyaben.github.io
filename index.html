@@ -513,17 +513,11 @@
               >
               </iframe>
             </div>
-            <!-- Google Calendar Embed -->
-            <div class="h-64 sm:h-80 bg-gray-200 rounded-2xl overflow-hidden shadow-inner w-full">
-              <iframe
-                src="https://calendar.google.com/calendar/embed?src=tanka.yakitori.achya%40gmail.com&ctz=Asia%2FTokyo&showTitle=0&showPrint=0&showTabs=0&showCalendars=0&showTz=0&mode=AGENDA"
-                style="border: 0"
-                width="100%"
-                height="100%"
-                frameborder="0"
-                scrolling="no"
-              >
-              </iframe>
+            <div>
+              <h3 class="mb-2 font-bold" data-i18n="loc.calendar.title">営業カレンダー</h3>
+              <div id="landing-business-calendar">
+                <p class="text-sm" data-i18n="loc.calendar.loading">営業日を読み込んでいます。</p>
+              </div>
             </div>
           </div>
         </div>
@@ -668,6 +662,8 @@
           'loc.hours.title': 'Hours',
           'loc.hours.desc':
             '11:00 AM - 8:00 PM<br>Closed on Mondays (except holidays)<br>If Monday is a holiday, we will be closed on Tuesday',
+          'loc.calendar.title': 'Business calendar',
+          'loc.calendar.loading': 'Loading the business calendar…',
           'loc.phone.title': 'Phone',
           'lang.toggleBtn': '日本語',
         },

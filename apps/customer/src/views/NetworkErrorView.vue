@@ -1,6 +1,8 @@
 <template>
-  <div class="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 text-center">
-    <div class="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
+  <div
+    class="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4 p-4 text-center"
+  >
+    <div class="bg-white p-4 sm:p-8 rounded-2xl shadow-lg max-w-md w-full">
       <div class="mb-6 text-red-500">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -47,12 +49,17 @@
         </p>
       </div>
     </div>
+    <div class="max-w-md w-full text-left">
+      <h2 class="mb-2 font-bold">営業カレンダー</h2>
+      <BusinessCalendar />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useRestaurantStore } from '../stores/restaurant';
 import { SYSTEM_STATUS_TEXT } from '../constants/system-status-text';
+import BusinessCalendar from '../components/BusinessCalendar.vue';
 
 const { info } = useRestaurantStore();
 </script>

@@ -4,7 +4,7 @@ Welcome to the official web ordering platform and landing page for **炭火焼�
 
 This repository contains the source code for our online presence:
 
-- **Landing Page**: A static HTML/Tailwind landing page built directly into the repository root (`index.html`), featuring dynamic EN/JA translations, theme toggling, and integrated Google Calendar/Maps.
+- **Landing Page**: A static HTML/Tailwind landing page built directly into the repository root (`index.html`), featuring dynamic EN/JA translations, theme toggling, Google Maps, and a business calendar populated from ordering settings.
 - **Ordering System**: A sophisticated Vue 3 POS/Customer ordering PWA, actively powering the `./customer` and `./admin` directories.
 
 Both the landing page and the ordering PWA are automatically built and deployed via GitHub Actions directly to our GitHub Pages domain.

@@ -25,7 +25,6 @@ interface RestaurantInfo {
     line1: string;
     googleMapUrl: string;
   };
-  calendar_link: string;
   sns: {
     instagram: string;
     x: string;
@@ -125,7 +124,6 @@ export const useRestaurantStore = () => {
           app_name: settings.app_name,
           phone: settings.restaurant_phone,
           email: settings.restaurant_email,
-          calendar_link: settings.calendar_link,
           recovery_form: settings.recovery_form,
           address: settings.restaurant_address,
           sns: settings.sns,

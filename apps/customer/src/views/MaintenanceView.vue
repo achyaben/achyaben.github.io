@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 text-center">
-    <div class="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
+    <div class="bg-white p-4 sm:p-8 rounded-2xl shadow-lg max-w-md w-full">
       <div class="mb-6 text-yellow-500">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -45,20 +45,8 @@
         </p>
       </div>
 
-      <!-- Google Calendar Iframe -->
-      <div
-        v-if="info.calendar_link"
-        class="w-full mb-6 overflow-hidden rounded-xl border border-gray-200"
-      >
-        <iframe
-          :src="info.calendar_link"
-          style="border: 0"
-          width="100%"
-          height="300"
-          frameborder="0"
-          scrolling="no"
-        ></iframe>
-      </div>
+      <h2 class="mb-2 text-left font-bold">営業カレンダー</h2>
+      <BusinessCalendar />
     </div>
   </div>
 </template>
@@ -66,6 +54,7 @@
 <script setup lang="ts">
 import { useRestaurantStore } from '../stores/restaurant';
 import { SYSTEM_STATUS_TEXT } from '../constants/system-status-text';
+import BusinessCalendar from '../components/BusinessCalendar.vue';
 
 const { info } = useRestaurantStore();
 </script>

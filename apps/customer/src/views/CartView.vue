@@ -389,7 +389,9 @@
                 </h3>
 
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1"
+                  <label
+                    for="cart-fulfillment-date"
+                    class="block text-sm font-medium text-gray-700 mb-1"
                     >受け取り日<span class="text-red-500">*</span></label
                   >
                   <p
@@ -398,25 +400,13 @@
                   >
                     ⚠️ {{ todayUnavailableReason }}
                   </p>
-                  <select
-                    v-if="hasSeasonalItems"
-                    v-model="orderForm.deliveryDate"
-                    class="w-full rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
-                    :disabled="!seasonalPickupDates.length"
-                    @change="onDateChange"
-                  >
-                    <option value="" disabled>受け取り日を選択</option>
-                    <option v-for="date in seasonalPickupDates" :key="date" :value="date">
-                      {{ formatSeasonalDate(date) }}
-                    </option>
-                  </select>
                   <DateSelectPicker
-                    v-else
                     v-model="orderForm.deliveryDate"
                     :minDate="todayDate"
                     :maxDate="maxDate"
-                    :hours="restaurantInfo?.hours"
+                    :hours="restaurantInfo.hours"
                     :firstOrderableDate="minDate"
+                    :seasonal-dates="hasSeasonalItems ? seasonalPickupDates : undefined"
                     @update:modelValue="onDateChange"
                   />
                   <p v-if="validationErrors.deliveryDate" class="mt-1 text-sm text-red-500">
@@ -710,7 +700,7 @@
               </li>
               <li>{{ restaurantInfo.hours.maxAdvanceDays }}営業日先までご予約可能です</li>
               <li>営業日: {{ businessDaysText }}</li>
-              <li v-if="holidaysText">臨時休業: {{ holidaysText }}</li>
+              <li v-if="holidaysText">特別にお休み: {{ holidaysText }}</li>
             </ul>
           </div>
           <div class="bg-gray-50 rounded-lg p-4 space-y-2">
@@ -780,16 +770,6 @@ const seasonalPickupDates = computed(() =>
     restaurantInfo.value.seasonal_menu
   )
 );
-const seasonalDateFormatter = new Intl.DateTimeFormat('ja-JP', {
-  timeZone: 'Asia/Tokyo',
-  month: 'long',
-  day: 'numeric',
-  weekday: 'short',
-});
-
-function formatSeasonalDate(date: string) {
-  return seasonalDateFormatter.format(new Date(`${date}T00:00:00+09:00`));
-}
 const showHelp = ref(false);
 const showConfirm = ref(false);
 
@@ -1302,7 +1282,7 @@ function validateForm() {
 
     if (hours) {
       if (hours.holidays && hours.holidays.includes(dateStr)) {
-        validationErrors.value.deliveryDate = '選択された日は臨時休業日です';
+        validationErrors.value.deliveryDate = '選択された日はお休みです';
       } else if (orderForm.value.order_type === 'delivery' && isDeliveryDisabledDate(dateStr)) {
         validationErrors.value.deliveryDate =
           '選択された日は配達を停止しています。店頭受取を選択してください';

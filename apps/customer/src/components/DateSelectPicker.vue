@@ -1,111 +1,101 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
-import { isDateValid, type DateValidationHours } from '../utils/date';
+import { toJSTDateString, type DateValidationHours } from '../utils/date';
+import { businessDayLabels, getBusinessDayStatus, weekdaysJa } from '../utils/business-calendar';
 
 const props = defineProps<{
   modelValue: string;
   minDate: string;
   maxDate: string;
   hours?: DateValidationHours;
-  /** Earliest date the customer can actually order. Dates before this are shown as disabled (past deadline or holiday). */
   firstOrderableDate?: string;
+  seasonalDates?: readonly string[];
 }>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: string): void;
 }>();
 
-const DOW_JA = ['日', '月', '火', '水', '木', '金', '土'];
+const today = new Date();
+const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+const todayStr = toJSTDateString(today);
+const tomorrowStr = toJSTDateString(tomorrow);
+const seasonalDateFormatter = new Intl.DateTimeFormat('ja-JP', {
+  timeZone: 'Asia/Tokyo',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+});
 
-const todayStr = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
-const tomorrowDate = new Date();
-tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-const tomorrowStr = tomorrowDate.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
-
-/** All dates between minDate and maxDate with availability info */
 const allDates = computed(() => {
+  if (props.seasonalDates) {
+    return props.seasonalDates.map((value) => ({
+      value,
+      label: seasonalDateFormatter.format(new Date(`${value}T00:00:00+09:00`)),
+      disabled: false,
+      disabledColor: '',
+    }));
+  }
   if (!props.minDate || !props.maxDate) return [];
-  const [minY, minM, minD] = props.minDate.split('-').map(Number);
-  const [maxY, maxM, maxD] = props.maxDate.split('-').map(Number);
-  const start = new Date(minY, minM - 1, minD);
-  const end = new Date(maxY, maxM - 1, maxD);
-  const result: { value: string; label: string; disabled: boolean; disabledColor: string }[] = [];
-  const cursor = new Date(start);
-  while (cursor <= end) {
-    const y = cursor.getFullYear();
-    const m = cursor.getMonth() + 1;
-    const d = cursor.getDate();
-    const dow = DOW_JA[cursor.getDay()];
-    const value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const valid = isDateValid(cursor, props.hours);
 
-    // Determine suffix for disabled dates
-    let label = `${m}月${d}日(${dow})`;
+  const cursor = new Date(`${props.minDate}T00:00:00`);
+  const end = new Date(`${props.maxDate}T00:00:00`);
+  const result = [];
+  while (cursor <= end) {
+    const month = cursor.getMonth() + 1;
+    const day = cursor.getDate();
+    const weekday = weekdaysJa[cursor.getDay()];
+    const value = cursor.toLocaleDateString('sv-SE');
+    const status = props.hours ? getBusinessDayStatus(cursor, value, props.hours) : undefined;
+    const closed = status === 'closed' || status === 'holiday';
+    const pastDeadline =
+      (status === 'open' || status === 'special') &&
+      !!props.firstOrderableDate &&
+      value < props.firstOrderableDate;
+    const disabled = !status || closed || pastDeadline;
+    const reason = closed ? businessDayLabels[status] : pastDeadline ? '本日の受付終了' : '';
+    const disabledColor = status === 'holiday' ? '#ef4444' : closed ? '#9ca3af' : '#f97316';
+    let label = `${month}月${day}日(${weekday})`;
     if (value === todayStr) label = `今日 ${label}`;
     else if (value === tomorrowStr) label = `明日 ${label}`;
-    let disabledColor = '';
-    if (!valid && props.hours) {
-      const isHoliday = props.hours.holidays && props.hours.holidays.includes(value);
-      label += isHoliday ? ' ー 臨時休業' : ' ー 定休日';
-      disabledColor = isHoliday ? '#ef4444' : '#9ca3af';
-    } else if (valid && props.firstOrderableDate && value < props.firstOrderableDate) {
-      // Business day but past today's order deadline
-      label += ' ー 本日の受付終了';
-      disabledColor = '#f97316'; // orange-500
-      result.push({ value, label, disabled: true, disabledColor });
-      cursor.setDate(cursor.getDate() + 1);
-      continue;
-    }
+    if (reason) label += ` ー ${reason}`;
 
-    result.push({ value, label, disabled: !valid, disabledColor });
+    result.push({ value, label, disabled, disabledColor: reason ? disabledColor : '' });
     cursor.setDate(cursor.getDate() + 1);
   }
   return result;
 });
 
-/** Only the selectable dates — used for auto-select logic */
-const availableDates = computed(() => allDates.value.filter((d) => !d.disabled));
+const availableDates = computed(() => allDates.value.filter((date) => !date.disabled));
 
-// Auto-select the first available date if nothing is selected
 watch(
-  availableDates,
-  (dates) => {
-    if (dates.length && !props.modelValue) {
+  [availableDates, () => props.modelValue],
+  ([dates, selected]) => {
+    if (!props.seasonalDates && !selected && dates.length) {
       emit('update:modelValue', dates[0].value);
     }
   },
   { immediate: true }
 );
-
-// Handle external reset (parent clears modelValue to '')
-watch(
-  () => props.modelValue,
-  (val) => {
-    if (!val && availableDates.value.length) {
-      emit('update:modelValue', availableDates.value[0].value);
-    }
-  }
-);
-
-function onSelect(e: Event) {
-  emit('update:modelValue', (e.target as HTMLSelectElement).value);
-}
 </script>
 
 <template>
   <select
+    id="cart-fulfillment-date"
     :value="modelValue"
+    :disabled="!!seasonalDates && !allDates.length"
     class="w-full rounded-lg border-gray-300 focus:border-primary focus:ring-primary"
-    @change="onSelect"
+    @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
   >
+    <option v-if="seasonalDates" value="" disabled>受け取り日を選択</option>
     <option
-      v-for="d in allDates"
-      :key="d.value"
-      :value="d.value"
-      :disabled="d.disabled"
-      :style="d.disabledColor ? { color: d.disabledColor } : {}"
+      v-for="date in allDates"
+      :key="date.value"
+      :value="date.value"
+      :disabled="date.disabled"
+      :style="date.disabledColor ? { color: date.disabledColor } : {}"
     >
-      {{ d.label }}
+      {{ date.label }}
     </option>
   </select>
 </template>
